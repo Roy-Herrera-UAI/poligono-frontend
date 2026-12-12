@@ -2,11 +2,13 @@ import { configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector } from "react-redux";
 import client from "../api/client";
 import { clearSession, loadSession } from "../api/session";
+import assetsReducer from "./assetsSlice";
 import authReducer, { sessionExpired } from "./authSlice";
 
 export const store = configureStore({
   reducer: {
     auth: authReducer,
+    assets: assetsReducer,
   },
 });
 
