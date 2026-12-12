@@ -21,7 +21,7 @@ export const registerSchema = Joi.object({
     "string.empty": "El email es obligatorio",
     "string.email": "El email no es válido",
   }),
-  password: Joi.string().min(8).max(72, "utf8").required().messages({
+  password: Joi.string().min(8).max(72).required().messages({
     "string.empty": "La contraseña es obligatoria",
     "string.min": "Tiene que tener al menos 8 caracteres",
     "string.max": "La contraseña es demasiado larga",
