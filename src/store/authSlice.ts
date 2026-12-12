@@ -7,12 +7,14 @@ interface AuthState {
   user: User | null;
   status: Status;
   error: string | null;
+  expired: boolean;
 }
 
 const initialState: AuthState = {
   user: loadSession()?.user ?? null,
   status: "idle",
   error: null,
+  expired: false,
 };
 
 export const login = createAsyncThunk<User, LoginData, { rejectValue: string }>(
@@ -55,7 +57,7 @@ const authSlice = createSlice({
     // El backend rechazó el token porque venció o no es válido
     sessionExpired: (state) => {
       state.user = null;
-      state.error = "Tu sesión expiró, volvé a ingresar";
+      state.expired = true;
     },
   },
   extraReducers: (builder) => {
@@ -67,6 +69,7 @@ const authSlice = createSlice({
       .addMatcher(isAnyOf(login.pending, register.pending), (state) => {
         state.status = "loading";
         state.error = null;
+        state.expired = false;
       })
       .addMatcher(isAnyOf(login.fulfilled, register.fulfilled), (state, action) => {
         state.status = "ready";

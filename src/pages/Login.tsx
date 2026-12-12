@@ -10,7 +10,7 @@ import { loginSchema } from "../validations/userValidation";
 
 const Login = () => {
   const dispatch = useAppDispatch();
-  const { user, status, error } = useAppSelector((state) => state.auth);
+  const { user, status, error, expired } = useAppSelector((state) => state.auth);
   const {
     register,
     handleSubmit,
@@ -32,6 +32,7 @@ const Login = () => {
   return (
     <section className="auth">
       <h1>Ingresar</h1>
+      {expired && <p className="alert">Tu sesión expiró, volvé a ingresar</p>}
       <form className="form" noValidate onSubmit={handleSubmit((data) => dispatch(login(data)))}>
         <Field
           label="Usuario"
