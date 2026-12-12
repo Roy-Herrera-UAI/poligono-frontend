@@ -7,9 +7,10 @@ const Navbar = () => {
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.auth.user);
 
-  const handleLogout = async () => {
-    // Primero se va al Home: si no, la ruta privada redirige al login
-    await navigate("/");
+  const handleLogout = () => {
+    // Primero se va al Home: si no, la ruta privada redirige al login.
+    // flushSync hace que el cambio de página se aplique antes del logout
+    navigate("/", { flushSync: true });
     dispatch(logout());
   };
 
