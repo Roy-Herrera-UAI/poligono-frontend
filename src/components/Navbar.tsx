@@ -24,7 +24,7 @@ const Navbar = () => {
         <NavLink to="/">Catálogo</NavLink>
         {user ? (
           <>
-            <NavLink to="/admin">Administrar</NavLink>
+            {user.role === "admin" && <NavLink to="/admin">Administrar</NavLink>}
             <button className="button" onClick={handleLogout}>
               Salir ({user.username})
             </button>

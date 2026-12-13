@@ -15,4 +15,4 @@ Hecho con Vite, React, TypeScript, React Router, Redux Toolkit, React Hook Form 
 
 - `/`: catálogo público, muestra los modelos activos
 - `/login` y `/register`: ingreso y registro
-- `/admin`: alta, edición, baja lógica y baja física. Solo con sesión iniciada
+- `/admin`: alta, edición, baja lógica y baja física. Solo para usuarios con rol admin
