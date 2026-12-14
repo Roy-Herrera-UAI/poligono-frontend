@@ -2,7 +2,7 @@
 
 Catálogo de modelos 3D. Trabajo final de Metodologías y Desarrollo Web.
 
-Hecho con Vite, React, TypeScript, React Router, Redux Toolkit, React Hook Form y Joi.
+Hecho con Vite, React, TypeScript, React Router, Redux Toolkit, React Hook Form, Joi y Three.js.
 
 ## Cómo correrlo
 
@@ -11,8 +11,12 @@ Hecho con Vite, React, TypeScript, React Router, Redux Toolkit, React Hook Form 
 3. Copiar `.env.example` como `.env`
 4. `npm run dev`
 
+## Modelos 3D
+
+Se suben en `.fbx` o `.glb`, de hasta 100 MB. Los polígonos se cuentan leyendo el archivo (en triángulos) y la imagen es opcional. Para que se vean las texturas tienen que estar incluidas en el archivo.
+
 ## Pantallas
 
-- `/`: catálogo público, muestra los modelos activos
+- `/`: catálogo público, muestra los modelos activos, con vista 3D y descarga
 - `/login` y `/register`: ingreso y registro
 - `/admin`: alta, edición, baja lógica y baja física. Solo para usuarios con rol admin

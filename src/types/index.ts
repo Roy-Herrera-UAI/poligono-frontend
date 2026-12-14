@@ -25,12 +25,16 @@ export interface AssetData {
   name: string;
   description: string;
   category: string;
+  // Opcional, puede venir vacía
   imageUrl: string;
+  modelUrl: string;
   polygons: number;
 }
 
-export interface Asset extends AssetData {
+export interface Asset extends Omit<AssetData, "modelUrl"> {
   _id: string;
+  // Los modelos viejos no tienen archivo
+  modelUrl?: string;
   active: boolean;
   // Id del usuario que lo creó, los modelos viejos no lo tienen
   owner?: string;

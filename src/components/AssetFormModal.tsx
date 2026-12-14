@@ -1,12 +1,24 @@
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { joiResolver } from "@hookform/resolvers/joi";
 import { useForm } from "react-hook-form";
+import { getErrorMessage } from "../api/client";
+import { uploadModel } from "../api/upload";
 import { useAppDispatch } from "../store";
 import { createAsset, updateAsset } from "../store/assetsSlice";
 import type { Asset, AssetData } from "../types";
-import { assetSchema, CATEGORIES } from "../validations/assetValidation";
+import { assetSchema, CATEGORIES, MAX_MODEL_SIZE } from "../validations/assetValidation";
 import Field from "./Field";
 import Modal from "./Modal";
+
+// Lo que se escribe a mano: el archivo y los polígonos van aparte
+type AssetForm = Omit<AssetData, "modelUrl" | "polygons">;
+
+interface ModelFile {
+  file: File;
+  polygons: number;
+  // Se completa al subirlo, así no se sube dos veces si falla el guardado
+  url?: string;
+}
 
 interface Props {
   // Si viene un modelo se edita, si no se crea uno nuevo
@@ -17,25 +29,92 @@ interface Props {
 const AssetFormModal = ({ asset, onClose }: Props) => {
   const dispatch = useAppDispatch();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [model, setModel] = useState<ModelFile | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const lastFile = useRef<File | undefined>(undefined);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<AssetData>({
+  } = useForm<AssetForm>({
     resolver: joiResolver(assetSchema),
     defaultValues: {
       name: asset?.name ?? "",
       description: asset?.description ?? "",
       category: asset?.category ?? "",
       imageUrl: asset?.imageUrl ?? "",
-      polygons: asset?.polygons,
     },
   });
 
-  const onSubmit = async (data: AssetData) => {
+  // Abre el archivo en el navegador para contar los polígonos
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    lastFile.current = file;
+    setModel(null);
+    setModelError(null);
+    setReading(false);
+    if (!file) return;
+
+    if (!/\.(fbx|glb)$/i.test(file.name)) {
+      setModelError("Tiene que ser un archivo .fbx o .glb");
+      return;
+    }
+    if (file.size > MAX_MODEL_SIZE) {
+      setModelError("El archivo no puede superar los 100 MB");
+      return;
+    }
+
+    setReading(true);
+    let polygons = 0;
+    let error: string | null = null;
+    try {
+      const { countPolygons, parseModel } = await import("../utils/model3d");
+      polygons = countPolygons(await parseModel(await file.arrayBuffer(), file.name));
+      if (polygons === 0) error = "El archivo no tiene ninguna malla";
+    } catch (reason) {
+      console.error(reason);
+      error = "No se pudo leer el archivo. Probá exportarlo de nuevo";
+    }
+
+    // Mientras se leía pudo haber elegido otro archivo
+    if (lastFile.current !== file) return;
+    setReading(false);
+    setModelError(error);
+    if (!error) setModel({ file, polygons });
+  };
+
+  const polygons = model?.polygons ?? asset?.polygons;
+  const hasModel = Boolean(model || (asset?.modelUrl && !modelError));
+
+  const checkModel = () => {
+    if (!hasModel && !modelError) setModelError("Elegí el archivo del modelo");
+    return hasModel;
+  };
+
+  const getModelUrl = async () => {
+    if (!model) return asset?.modelUrl ?? "";
+    if (model.url) return model.url;
+
+    setProgress(0);
+    try {
+      const url = await uploadModel(model.file, setProgress);
+      setModel({ ...model, url });
+      return url;
+    } catch (error) {
+      throw getErrorMessage(error);
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  const onSubmit = async (form: AssetForm) => {
     setServerError(null);
+    if (!checkModel() || polygons === undefined) return;
 
     try {
+      const data: AssetData = { ...form, modelUrl: await getModelUrl(), polygons };
       if (asset) {
         await dispatch(updateAsset({ id: asset._id, data })).unwrap();
       } else {
@@ -43,14 +122,14 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
       }
       onClose();
     } catch (error) {
-      // unwrap lanza el mensaje que devolvió rejectWithValue
+      // Tanto unwrap como getModelUrl lanzan el mensaje ya listo para mostrar
       setServerError(String(error));
     }
   };
 
   return (
-    <Modal title={asset ? "Editar modelo" : "Nuevo modelo"} onClose={onClose}>
-      <form className="form" noValidate onSubmit={handleSubmit(onSubmit)}>
+    <Modal title={asset ? "Editar modelo" : "Nuevo modelo"} onClose={isSubmitting ? () => {} : onClose}>
+      <form className="form" noValidate onSubmit={handleSubmit(onSubmit, checkModel)}>
         <Field label="Nombre" registration={register("name")} error={errors.name?.message} />
 
         <div className="field">
@@ -89,18 +168,37 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
           )}
         </div>
 
+        <div className="field">
+          <label htmlFor="field-model">Modelo 3D (.fbx o .glb, hasta 100 MB)</label>
+          <input
+            id="field-model"
+            type="file"
+            accept=".fbx,.glb"
+            disabled={isSubmitting}
+            aria-invalid={Boolean(modelError)}
+            aria-describedby={modelError ? "field-model-error" : "field-model-info"}
+            onChange={handleFile}
+          />
+          {modelError ? (
+            <p className="field-error" id="field-model-error">
+              {modelError}
+            </p>
+          ) : (
+            <p className="muted field-info" id="field-model-info" aria-live="polite">
+              {reading && "Contando polígonos..."}
+              {!reading && hasModel && `${polygons?.toLocaleString("es-AR")} polígonos`}
+              {!reading && !model && asset?.modelUrl && ". Elegí otro archivo solo si querés reemplazarlo"}
+              {!reading && !hasModel && "Los polígonos se calculan solos"}
+            </p>
+          )}
+        </div>
+
         <Field
-          label="URL de la imagen"
+          label="URL de la imagen (opcional)"
           type="url"
           placeholder="https://"
           registration={register("imageUrl")}
           error={errors.imageUrl?.message}
-        />
-        <Field
-          label="Polígonos"
-          type="number"
-          registration={register("polygons", { valueAsNumber: true })}
-          error={errors.polygons?.message}
         />
 
         {serverError && (
@@ -113,8 +211,9 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
           <button type="button" className="button" onClick={onClose} disabled={isSubmitting}>
             Cancelar
           </button>
-          <button className="button primary" disabled={isSubmitting}>
-            {isSubmitting ? "Guardando..." : "Guardar"}
+          <button className="button primary" disabled={isSubmitting || reading}>
+            {progress !== null && `Subiendo ${progress}%`}
+            {progress === null && (isSubmitting ? "Guardando..." : "Guardar")}
           </button>
         </div>
       </form>

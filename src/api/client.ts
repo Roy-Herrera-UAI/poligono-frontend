@@ -13,7 +13,9 @@ client.interceptors.request.use((config) => {
 // Saca el mensaje que manda el backend, o uno genérico si no hubo respuesta
 export const getErrorMessage = (error: unknown): string => {
   if (axios.isAxiosError(error)) {
-    return error.response?.data?.error ?? "No se pudo conectar con el servidor";
+    if (!error.response) return "No se pudo conectar con el servidor";
+    const message = error.response.data?.error;
+    return typeof message === "string" ? message : "El servidor rechazó el pedido";
   }
   return "Ocurrió un error inesperado";
 };

@@ -2,6 +2,9 @@ import Joi from "joi";
 
 export const CATEGORIES = ["Personajes", "Armas", "Arquitectura", "Vehículos", "Props"];
 
+export const MAX_MODEL_SIZE = 100 * 1024 * 1024;
+
+// El archivo y los polígonos no están porque no son campos que se escriban
 export const assetSchema = Joi.object({
   name: Joi.string().trim().min(3).max(60).required().messages({
     "string.empty": "El nombre es obligatorio",
@@ -16,15 +19,8 @@ export const assetSchema = Joi.object({
   category: Joi.string().valid(...CATEGORIES).required().messages({
     "any.only": "Elegí una categoría",
   }),
-  imageUrl: Joi.string().trim().uri({ scheme: ["http", "https"] }).required().messages({
-    "string.empty": "La imagen es obligatoria",
+  imageUrl: Joi.string().trim().uri({ scheme: ["http", "https"] }).allow("").messages({
     "string.uri": "Tiene que ser una URL válida",
     "string.uriCustomScheme": "Tiene que empezar con http:// o https://",
-  }),
-  polygons: Joi.number().integer().min(1).max(100000000).required().messages({
-    "number.base": "Ingresá la cantidad de polígonos",
-    "number.integer": "Tiene que ser un número entero",
-    "number.min": "Tiene que ser mayor a 0",
-    "number.max": "El número es demasiado grande",
   }),
 });

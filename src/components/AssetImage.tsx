@@ -1,15 +1,15 @@
 import { useState } from "react";
 
 interface Props {
-  src: string;
+  src?: string;
   alt: string;
 }
 
-// Si la imagen no carga muestra un recuadro en lugar del ícono roto
+// Si no hay imagen o no carga muestra un recuadro en lugar del ícono roto
 const AssetImage = ({ src, alt }: Props) => {
   const [failedSrc, setFailedSrc] = useState("");
 
-  if (failedSrc === src) return <div className="asset-image no-image">Sin imagen</div>;
+  if (!src || failedSrc === src) return <div className="asset-image no-image">Sin imagen</div>;
 
   return (
     <img

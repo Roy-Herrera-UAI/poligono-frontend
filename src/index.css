@@ -107,6 +107,7 @@ main {
 
 /* Botones */
 .button {
+  display: inline-block;
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -191,6 +192,10 @@ main {
   font-size: 0.9rem;
 }
 
+.field-info {
+  font-size: 0.9rem;
+}
+
 .alert {
   width: 100%;
   padding: 0.6rem 0.8rem;
@@ -264,6 +269,31 @@ main {
   font-size: 0.9rem;
 }
 
+.card .actions {
+  margin-top: 0.5rem;
+}
+
+.card a.button {
+  text-decoration: none;
+}
+
+.viewer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: min(60vh, 520px);
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--field);
+}
+
+.viewer canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
 /* Administración */
 .rows {
   margin: 0;
@@ -312,6 +342,11 @@ main {
   background: var(--panel);
   color: var(--text);
   overflow-wrap: anywhere;
+}
+
+/* El visor 3D necesita más lugar que un formulario */
+.modal:has(.viewer) {
+  width: min(860px, calc(100vw - 2rem));
 }
 
 .modal::backdrop {
