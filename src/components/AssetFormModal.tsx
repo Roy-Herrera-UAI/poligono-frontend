@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { joiResolver } from "@hookform/resolvers/joi";
 import { useForm } from "react-hook-form";
 import { getErrorMessage } from "../api/client";
-import { uploadModel } from "../api/upload";
+import { uploadFile } from "../api/upload";
 import { useAppDispatch } from "../store";
 import { createAsset, updateAsset } from "../store/assetsSlice";
 import type { Asset, AssetData } from "../types";
@@ -11,11 +11,13 @@ import Field from "./Field";
 import Modal from "./Modal";
 
 // Lo que se escribe a mano: el archivo y los polígonos van aparte
-type AssetForm = Omit<AssetData, "modelUrl" | "polygons">;
+type AssetForm = Omit<AssetData, "modelUrl" | "previewUrl" | "polygons">;
 
 interface ModelFile {
   file: File;
   polygons: number;
+  // Si no se pudo generar, el modelo se guarda igual
+  preview: File | null;
   // Se completa al subirlo, así no se sube dos veces si falla el guardado
   url?: string;
 }
@@ -48,7 +50,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
     },
   });
 
-  // Abre el archivo en el navegador para contar los polígonos
+  // Abre el archivo en el navegador para contar los polígonos y hacer la captura
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     lastFile.current = file;
@@ -68,11 +70,17 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
 
     setReading(true);
     let polygons = 0;
+    let preview: File | null = null;
     let error: string | null = null;
     try {
-      const { countPolygons, parseModel } = await import("../utils/model3d");
-      polygons = countPolygons(await parseModel(await file.arrayBuffer(), file.name));
+      const { captureModel, countPolygons, disposeModel, parseModel } = await import(
+        "../utils/model3d"
+      );
+      const parsed = await parseModel(await file.arrayBuffer(), file.name);
+      polygons = countPolygons(parsed);
       if (polygons === 0) error = "El archivo no tiene ninguna malla";
+      else preview = await captureModel(parsed).catch(() => null);
+      disposeModel(parsed);
     } catch (reason) {
       console.error(reason);
       error = "No se pudo leer el archivo. Probá exportarlo de nuevo";
@@ -82,7 +90,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
     if (lastFile.current !== file) return;
     setReading(false);
     setModelError(error);
-    if (!error) setModel({ file, polygons });
+    if (!error) setModel({ file, polygons, preview });
   };
 
   const polygons = model?.polygons ?? asset?.polygons;
@@ -93,15 +101,17 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
     return hasModel;
   };
 
-  const getModelUrl = async () => {
-    if (!model) return asset?.modelUrl ?? "";
-    if (model.url) return model.url;
+  const uploadFiles = async () => {
+    if (!model) {
+      return { modelUrl: asset?.modelUrl ?? "", previewUrl: asset?.previewUrl ?? "" };
+    }
 
     setProgress(0);
     try {
-      const url = await uploadModel(model.file, setProgress);
-      setModel({ ...model, url });
-      return url;
+      const modelUrl = model.url ?? (await uploadFile(model.file, setProgress));
+      setModel({ ...model, url: modelUrl });
+      const previewUrl = model.preview ? await uploadFile(model.preview) : "";
+      return { modelUrl, previewUrl };
     } catch (error) {
       throw getErrorMessage(error);
     } finally {
@@ -114,7 +124,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
     if (!checkModel() || polygons === undefined) return;
 
     try {
-      const data: AssetData = { ...form, modelUrl: await getModelUrl(), polygons };
+      const data: AssetData = { ...form, ...(await uploadFiles()), polygons };
       if (asset) {
         await dispatch(updateAsset({ id: asset._id, data })).unwrap();
       } else {
@@ -122,7 +132,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
       }
       onClose();
     } catch (error) {
-      // Tanto unwrap como getModelUrl lanzan el mensaje ya listo para mostrar
+      // Tanto unwrap como uploadFiles lanzan el mensaje ya listo para mostrar
       setServerError(String(error));
     }
   };
@@ -185,7 +195,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
             </p>
           ) : (
             <p className="muted field-info" id="field-model-info" aria-live="polite">
-              {reading && "Contando polígonos..."}
+              {reading && "Leyendo el modelo..."}
               {!reading && hasModel && `${polygons?.toLocaleString("es-AR")} polígonos`}
               {!reading && !model && asset?.modelUrl && ". Elegí otro archivo solo si querés reemplazarlo"}
               {!reading && !hasModel && "Los polígonos se calculan solos"}
@@ -194,7 +204,7 @@ const AssetFormModal = ({ asset, onClose }: Props) => {
         </div>
 
         <Field
-          label="URL de la imagen (opcional)"
+          label="URL de la imagen (opcional, si no se usa una captura)"
           type="url"
           placeholder="https://"
           registration={register("imageUrl")}

@@ -11,7 +11,7 @@ interface Props {
 const AssetRow = ({ asset, onEdit, onChangeStatus, onDelete }: Props) => {
   return (
     <li className={asset.active ? "row" : "row inactive"}>
-      <AssetImage src={asset.imageUrl} alt="" />
+      <AssetImage src={asset.imageUrl || asset.previewUrl} alt="" />
       <div className="row-info">
         <h2>{asset.name}</h2>
         <p className="muted">

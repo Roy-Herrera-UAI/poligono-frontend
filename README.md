@@ -13,7 +13,9 @@ Hecho con Vite, React, TypeScript, React Router, Redux Toolkit, React Hook Form,
 
 ## Modelos 3D
 
-Se suben en `.fbx` o `.glb`, de hasta 100 MB. Los polígonos se cuentan leyendo el archivo (en triángulos) y la imagen es opcional. Para que se vean las texturas tienen que estar incluidas en el archivo.
+Se suben en `.fbx` o `.glb`, de hasta 100 MB. Los polígonos se cuentan leyendo el archivo (en triángulos) y la imagen es opcional: si no hay, se usa una captura del modelo en su pose original. Para que se vean las texturas tienen que estar incluidas en el archivo.
+
+Si el archivo trae animaciones, el visor permite elegir cuál reproducir y pausarla.
 
 ## Pantallas
 

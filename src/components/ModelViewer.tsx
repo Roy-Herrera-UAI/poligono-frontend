@@ -1,34 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Box3,
-  DirectionalLight,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  Sphere,
-  Texture,
-  WebGLRenderer,
-  type Object3D,
-} from "three";
+import { AnimationMixer, SkinnedMesh, WebGLRenderer, type AnimationClip } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { getMaterials, getMeshes, parseModel } from "../utils/model3d";
+import { createView, disposeModel, getMeshes, parseModel } from "../utils/model3d";
 
-// Libera la memoria de la placa de video
-const disposeModel = (model: Object3D) => {
-  for (const mesh of getMeshes(model)) {
-    mesh.geometry.dispose();
-    for (const material of getMaterials(mesh)) {
-      for (const value of Object.values(material)) {
-        if (value instanceof Texture) value.dispose();
-      }
-      material.dispose();
-    }
-  }
+// Blender exporta los nombres como "Esqueleto|Animación"
+const getClipName = (clip: AnimationClip, index: number) => {
+  return clip.name.split("|").pop() || `Animación ${index + 1}`;
 };
+
+const NO_CLIP = -1;
 
 const ModelViewer = ({ src }: { src: string }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [mixer, setMixer] = useState<AnimationMixer | null>(null);
+  const [clips, setClips] = useState<AnimationClip[]>([]);
+  const [selected, setSelected] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -51,16 +39,12 @@ const ModelViewer = ({ src }: { src: string }) => {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       container.append(renderer.domElement);
 
-      const scene = new Scene();
-      const light = new DirectionalLight(0xffffff, 2);
-      light.position.set(1, 2, 3);
-      scene.add(model, new HemisphereLight(0xffffff, 0x555555, 2), light);
+      const { scene, camera, center } = createView(model);
 
-      // La cámara se aleja según el tamaño del modelo para que entre completo
-      const { center, radius } = new Box3().setFromObject(model).getBoundingSphere(new Sphere());
-      const size = radius || 1;
-      const camera = new PerspectiveCamera(45, 1, size / 100, size * 100);
-      camera.position.set(1, 0.6, 1.4).setLength(size * 2.8).add(center);
+      // Al animarse puede salir de su tamaño original y three dejaría de dibujarlo
+      for (const mesh of getMeshes(model)) {
+        if (mesh instanceof SkinnedMesh) mesh.frustumCulled = false;
+      }
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(center);
@@ -75,7 +59,12 @@ const ModelViewer = ({ src }: { src: string }) => {
       });
       resize.observe(container);
 
-      renderer.setAnimationLoop(() => {
+      const modelMixer = new AnimationMixer(model);
+      let lastTime = 0;
+      renderer.setAnimationLoop((time) => {
+        // El máximo evita un salto al volver de otra pestaña
+        modelMixer.update(Math.min((time - lastTime) / 1000, 0.1));
+        lastTime = time;
         controls.update();
         renderer.render(scene, camera);
       });
@@ -84,10 +73,13 @@ const ModelViewer = ({ src }: { src: string }) => {
         resize.disconnect();
         renderer.setAnimationLoop(null);
         controls.dispose();
+        modelMixer.stopAllAction();
         disposeModel(model);
         renderer.dispose();
         renderer.domElement.remove();
       };
+      setMixer(modelMixer);
+      setClips(model.animations);
       setStatus("ready");
     };
 
@@ -103,11 +95,55 @@ const ModelViewer = ({ src }: { src: string }) => {
     };
   }, [src]);
 
+  useEffect(() => {
+    const clip = clips[selected];
+    if (!mixer || !clip) return;
+
+    const action = mixer.clipAction(clip).play();
+    // Al frenarla el modelo vuelve a su pose original
+    return () => {
+      action.stop();
+    };
+  }, [mixer, clips, selected]);
+
+  useEffect(() => {
+    if (mixer) mixer.timeScale = paused ? 0 : 1;
+  }, [mixer, paused]);
+
   return (
-    <div className="viewer" ref={containerRef}>
-      {status === "loading" && <p className="muted">Cargando modelo...</p>}
-      {status === "error" && <p role="alert">No se pudo mostrar el modelo</p>}
-    </div>
+    <>
+      <div className="viewer" ref={containerRef}>
+        {status === "loading" && <p className="muted">Cargando modelo...</p>}
+        {status === "error" && <p role="alert">No se pudo mostrar el modelo</p>}
+      </div>
+
+      {clips.length > 0 && (
+        <div className="viewer-controls">
+          <div className="field">
+            <label htmlFor="viewer-clip">Animación</label>
+            <select
+              id="viewer-clip"
+              value={selected}
+              onChange={(event) => setSelected(Number(event.target.value))}
+            >
+              <option value={NO_CLIP}>Sin animación</option>
+              {clips.map((clip, index) => (
+                <option key={clip.uuid} value={index}>
+                  {getClipName(clip, index)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            className="button"
+            onClick={() => setPaused(!paused)}
+            disabled={selected === NO_CLIP}
+          >
+            {paused ? "Reproducir" : "Pausar"}
+          </button>
+        </div>
+      )}
+    </>
   );
 };
 

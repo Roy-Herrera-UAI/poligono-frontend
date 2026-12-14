@@ -28,13 +28,16 @@ export interface AssetData {
   // Opcional, puede venir vacía
   imageUrl: string;
   modelUrl: string;
+  // Captura del modelo, puede venir vacía si no se pudo generar
+  previewUrl: string;
   polygons: number;
 }
 
-export interface Asset extends Omit<AssetData, "modelUrl"> {
+export interface Asset extends Omit<AssetData, "modelUrl" | "previewUrl"> {
   _id: string;
-  // Los modelos viejos no tienen archivo
+  // Los modelos viejos no tienen archivo ni captura
   modelUrl?: string;
+  previewUrl?: string;
   active: boolean;
   // Id del usuario que lo creó, los modelos viejos no lo tienen
   owner?: string;
