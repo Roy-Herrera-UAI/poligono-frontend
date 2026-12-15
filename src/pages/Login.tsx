@@ -27,7 +27,7 @@ const Login = () => {
     };
   }, [dispatch]);
 
-  if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
+  if (user) return <Navigate to="/admin" replace />;
 
   return (
     <section className="auth">

@@ -1,5 +1,4 @@
 import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
-import AdminRoute from "./components/AdminRoute";
 import Navbar from "./components/Navbar";
 import PrivateRoute from "./components/PrivateRoute";
 import Admin from "./pages/Admin";
@@ -28,12 +27,7 @@ const router = createBrowserRouter([
       { path: "/register", element: <Register /> },
       {
         element: <PrivateRoute />,
-        children: [
-          {
-            element: <AdminRoute />,
-            children: [{ path: "/admin", element: <Admin /> }],
-          },
-        ],
+        children: [{ path: "/admin", element: <Admin /> }],
       },
       { path: "*", element: <NotFound /> },
     ],

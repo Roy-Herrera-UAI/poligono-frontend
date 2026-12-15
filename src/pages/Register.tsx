@@ -35,7 +35,7 @@ const Register = () => {
     dispatch(registerUser({ username, email, password }));
   };
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/admin" replace />;
 
   return (
     <section className="auth">

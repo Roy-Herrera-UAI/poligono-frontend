@@ -3,7 +3,7 @@ import AssetFormModal from "../components/AssetFormModal";
 import AssetRow from "../components/AssetRow";
 import ConfirmModal from "../components/ConfirmModal";
 import { useAppDispatch, useAppSelector } from "../store";
-import { changeAssetStatus, deleteAsset, fetchAllAssets } from "../store/assetsSlice";
+import { changeAssetStatus, deleteAsset, fetchManagedAssets } from "../store/assetsSlice";
 import type { Asset } from "../types";
 
 // Qué modal está abierto y sobre qué modelo
@@ -15,11 +15,12 @@ type OpenModal =
 const Admin = () => {
   const dispatch = useAppDispatch();
   const { items, status, error } = useAppSelector((state) => state.assets.adminList);
+  const role = useAppSelector((state) => state.auth.user?.role ?? "user");
   const [modal, setModal] = useState<OpenModal>(null);
 
   useEffect(() => {
-    dispatch(fetchAllAssets());
-  }, [dispatch]);
+    dispatch(fetchManagedAssets(role));
+  }, [dispatch, role]);
 
   const closeModal = () => setModal(null);
 
@@ -36,7 +37,7 @@ const Admin = () => {
   return (
     <>
       <div className="page-header">
-        <h1>Administrar modelos</h1>
+        <h1>{role === "admin" ? "Administrar modelos" : "Mis modelos"}</h1>
         <button className="button primary" onClick={() => setModal({ type: "create" })}>
           Nuevo modelo
         </button>
@@ -49,14 +50,14 @@ const Admin = () => {
           <p className="alert" role="alert">
             {error}
           </p>
-          <button className="button" onClick={() => dispatch(fetchAllAssets())}>
+          <button className="button" onClick={() => dispatch(fetchManagedAssets(role))}>
             Reintentar
           </button>
         </div>
       )}
 
       {status === "ready" && items.length === 0 && (
-        <p className="muted">No hay modelos cargados. Creá el primero con "Nuevo modelo".</p>
+        <p className="muted">Todavía no hay modelos. Subí el primero con "Nuevo modelo".</p>
       )}
 
       {status === "ready" && (

@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import client, { getErrorMessage } from "../api/client";
-import type { Asset, AssetData, Status } from "../types";
+import type { Asset, AssetData, Role, Status } from "../types";
+import { logout, sessionExpired } from "./authSlice";
 
 interface AssetList {
   items: Asset[];
@@ -33,11 +34,12 @@ export const fetchPublicAssets = createAsyncThunk<Asset[], void, ThunkConfig>(
   }
 );
 
-export const fetchAllAssets = createAsyncThunk<Asset[], void, ThunkConfig>(
-  "assets/fetchAll",
-  async (_, { rejectWithValue }) => {
+// El admin ve todos los modelos, los demás solo los suyos
+export const fetchManagedAssets = createAsyncThunk<Asset[], Role, ThunkConfig>(
+  "assets/fetchManaged",
+  async (role, { rejectWithValue }) => {
     try {
-      return (await client.get<Asset[]>("/assets/all")).data;
+      return (await client.get<Asset[]>(role === "admin" ? "/assets/all" : "/assets/mine")).data;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -124,11 +126,11 @@ const assetsSlice = createSlice({
       .addCase(fetchPublicAssets.rejected, (state, action) =>
         setError(state.publicList, action.payload)
       )
-      .addCase(fetchAllAssets.pending, (state) => setLoading(state.adminList))
-      .addCase(fetchAllAssets.fulfilled, (state, action) =>
+      .addCase(fetchManagedAssets.pending, (state) => setLoading(state.adminList))
+      .addCase(fetchManagedAssets.fulfilled, (state, action) =>
         setItems(state.adminList, action.payload)
       )
-      .addCase(fetchAllAssets.rejected, (state, action) =>
+      .addCase(fetchManagedAssets.rejected, (state, action) =>
         setError(state.adminList, action.payload)
       )
       .addCase(createAsset.fulfilled, (state, action) => {
@@ -144,6 +146,13 @@ const assetsSlice = createSlice({
         state.adminList.items = state.adminList.items.filter(
           (item) => item._id !== action.payload
         );
+      })
+      // Para que no aparezcan los modelos de la cuenta anterior al cambiar de usuario
+      .addCase(logout.fulfilled, (state) => {
+        state.adminList = emptyList;
+      })
+      .addCase(sessionExpired, (state) => {
+        state.adminList = emptyList;
       });
   },
 });

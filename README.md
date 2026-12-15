@@ -21,4 +21,4 @@ Si el archivo trae animaciones, el visor permite elegir cuál reproducir y pausa
 
 - `/`: catálogo público, muestra los modelos activos, con vista 3D y descarga
 - `/login` y `/register`: ingreso y registro
-- `/admin`: alta, edición, baja lógica y baja física. Solo para usuarios con rol admin
+- `/admin`: alta, edición, baja lógica y baja física. Cada usuario maneja sus modelos y el admin maneja todos
